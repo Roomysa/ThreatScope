@@ -3,6 +3,7 @@ import sys
 from backend.osint.modules.email_breach import EmailBreachModule
 from backend.osint.modules.username_intel import UsernameIntelModule
 from backend.osint.modules.ip_reputation import IPReputationModule
+from backend.osint.modules.domain_intel import DomainIntelModule
 
 
 def main():
@@ -11,6 +12,7 @@ def main():
         print("  python3 main.py email <email>")
         print("  python3 main.py username <username>")
         print("  python3 main.py ip <ip_address>")
+        print("  python3 main.py domain <domain>")
         sys.exit(1)
 
     entity = sys.argv[1].lower()
@@ -22,6 +24,8 @@ def main():
         module = UsernameIntelModule(value)
     elif entity == "ip":
         module = IPReputationModule(value)
+    elif entity == "domain":
+        module = DomainIntelModule(value)
     else:
         print(f"Unsupported entity: {entity}")
         sys.exit(1)
