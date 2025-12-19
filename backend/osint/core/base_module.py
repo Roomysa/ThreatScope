@@ -1,31 +1,31 @@
 from abc import ABC, abstractmethod
-from typing import Dict, Any
+from datetime import datetime
 
 
 class BaseOSINTModule(ABC):
-    """
-    Abstract base class for all OSINT modules.
-    """
-
-    name: str = "Base Module"
+    name: str = "Unnamed Module"
     category: str = "generic"
     author: str = "unknown"
-    confidence: str = "low"
 
     def __init__(self, target: str):
         self.target = target
+        self.timestamp = datetime.utcnow().isoformat()
 
-    @abstractmethod
-    def run(self) -> Dict[str, Any]:
-        pass
-
-    def _base_result(self) -> Dict[str, Any]:
+    def _base_result(self) -> dict:
         return {
             "module": self.name,
             "category": self.category,
             "target": self.target,
+            "timestamp": self.timestamp,
             "success": False,
-            "data": None,
-            "error": None,
-            "confidence": self.confidence
+            "signals": [],
+            "warnings": [],
+            "errors": []
         }
+
+    @abstractmethod
+    def run(self) -> dict:
+        """
+        Must return signals, NOT conclusions.
+        """
+        raise NotImplementedError
