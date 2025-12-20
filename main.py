@@ -1,9 +1,7 @@
 import sys
 
-from backend.osint.modules.email_breach import EmailBreachModule
-from backend.osint.modules.username_intel import UsernameIntelModule
-from backend.osint.modules.ip_reputation import IPReputationModule
-from backend.osint.modules.domain_intel import DomainIntelModule
+from backend.osint.engine.core import CoreOSINTEngine
+from backend.osint.engine.presenter import present
 
 
 def main():
@@ -15,30 +13,13 @@ def main():
         print("  python3 main.py domain <domain>")
         sys.exit(1)
 
-    entity = sys.argv[1].lower()
+    entity = sys.argv[1]
     value = sys.argv[2]
 
-    if entity == "email":
-        module = EmailBreachModule(value)
-    elif entity == "username":
-        module = UsernameIntelModule(value)
-    elif entity == "ip":
-        module = IPReputationModule(value)
-    elif entity == "domain":
-        module = DomainIntelModule(value)
-    else:
-        print(f"Unsupported entity: {entity}")
-        sys.exit(1)
+    engine = CoreOSINTEngine()
+    result = engine.run(entity, value)
 
-    result = module.run()
-
-    print("\n=== OSINT RESULT ===")
-    print("Target:", result["target"])
-    print("Signals:")
-    for s in result["signals"]:
-        print(" -", s)
-    print("Warnings:", result["warnings"])
-    print("Errors:", result["errors"])
+    present(result)
 
 
 if __name__ == "__main__":
