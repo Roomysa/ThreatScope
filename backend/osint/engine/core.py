@@ -1,13 +1,16 @@
 from backend.osint.engine.registry import MODULE_REGISTRY
+from backend.osint.engine.confidence import ConfidenceEngine
 
 
 class CoreOSINTEngine:
     """
     Core OSINT Engine v1
-    - Enforces scope
-    - Runs exactly one module
-    - Returns raw intelligence result
+    - Scoped execution
+    - Confidence reasoning
     """
+
+    def __init__(self):
+        self.confidence_engine = ConfidenceEngine()
 
     def run(self, entity: str, value: str) -> dict:
         entity = entity.lower().strip()
@@ -15,6 +18,7 @@ class CoreOSINTEngine:
         if entity not in MODULE_REGISTRY:
             return {
                 "success": False,
+                "entity": entity,
                 "target": value,
                 "signals": [],
                 "warnings": [],
@@ -23,9 +27,12 @@ class CoreOSINTEngine:
 
         module_cls = MODULE_REGISTRY[entity]
         module = module_cls(value)
-
         result = module.run()
 
-        # Scope enforcement (future-proof hook)
         result["entity"] = entity
+
+        # Confidence analysis
+        confidence = self.confidence_engine.analyze(result.get("signals", []))
+        result["confidence"] = confidence
+
         return result
