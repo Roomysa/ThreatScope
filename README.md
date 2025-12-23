@@ -111,6 +111,20 @@ Each module operates independently and produces structured signals.
 - DNS resolution behavior
 - VirusTotal domain reputation
 
+## 🔄 Module Execution Model
+
+ThreatScope executes intelligence modules in a **fail-soft, source-independent manner**:
+
+- Each module runs independently
+- Failure of one data source does not stop execution
+- Partial results are returned with explicit warnings
+- Missing API keys are treated as non-fatal conditions
+
+This ensures:
+- Maximum signal recovery
+- Transparent data gaps
+- No silent failure modes
+
 ---
 
 ## 🧠 Signal Model
