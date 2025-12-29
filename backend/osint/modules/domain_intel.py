@@ -21,13 +21,13 @@ class DomainIntelModule(BaseOSINTModule):
             result["errors"].append("Invalid domain format")
             return result
 
-        # Primary signals (no API)
-        self._domain_pattern_signal(domain, result)
-        self._domain_dns_signal(domain, result)
-        self._domain_age_signal(domain, result)
+        # Primary heuristic & factual signals
+        self._domain_pattern_heuristic(domain, result)
+        self._domain_dns_observation(domain, result)
+        self._domain_age_heuristic(domain, result)
 
-        # Supporting signal (VirusTotal)
-        self._virustotal_domain(domain, result)
+        # Supporting external intelligence (optional)
+        self._virustotal_domain_consensus(domain, result)
 
         if not result["signals"]:
             result["warnings"].append("No domain intelligence signals generated")
@@ -40,10 +40,16 @@ class DomainIntelModule(BaseOSINTModule):
     def _is_valid_domain(self, domain: str) -> bool:
         return bool(re.match(r"^(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}$", domain))
 
-    # ---------------- Pattern Risk ----------------
+    # ---------------- Lexical Heuristic ----------------
 
-    def _domain_pattern_signal(self, domain: str, result: dict) -> None:
+    def _domain_pattern_heuristic(self, domain: str, result: dict) -> None:
+        """
+        Lexical heuristics only.
+        These are non-probabilistic indicators intended for analyst prioritization,
+        not standalone risk judgments.
+        """
         risky_keywords = ["login", "secure", "verify", "update", "account", "bank"]
+
         has_hyphen = "-" in domain
         has_digits = any(c.isdigit() for c in domain)
         keyword_hit = any(k in domain for k in risky_keywords)
@@ -59,13 +65,14 @@ class DomainIntelModule(BaseOSINTModule):
         score = min(score, 1.0)
 
         explanation = (
-            f"Pattern analysis: hyphen={has_hyphen}, "
-            f"digits={has_digits}, keyword_hit={keyword_hit}"
+            "Heuristic lexical pattern analysis. "
+            f"hyphen={has_hyphen}, digits={has_digits}, keyword_hit={keyword_hit}. "
+            "Weights are non-probabilistic indicators for analyst prioritization."
         )
 
         result["signals"].append(
             Signal(
-                signal_type="domain_pattern_risk",
+                signal_type="domain_pattern_heuristic",
                 source="local_analysis",
                 weight=score,
                 reliability=0.6,
@@ -75,40 +82,33 @@ class DomainIntelModule(BaseOSINTModule):
             )
         )
 
-    # ---------------- DNS Resolution ----------------
+    # ---------------- DNS Observation ----------------
 
-    def _domain_dns_signal(self, domain: str, result: dict) -> None:
+    def _domain_dns_observation(self, domain: str, result: dict) -> None:
         try:
             socket.gethostbyname(domain)
-            result["signals"].append(
-                Signal(
-                    signal_type="domain_dns_resolution",
-                    source="dns",
-                    weight=0.1,
-                    reliability=0.7,
-                    freshness=1.0,
-                    explanation="Domain resolves via DNS",
-                    related_entity="domain"
-                )
-            )
+            explanation = "Domain resolves via DNS at time of check"
+            weight = 0.1
         except Exception:
-            result["signals"].append(
-                Signal(
-                    signal_type="domain_dns_resolution",
-                    source="dns",
-                    weight=0.6,
-                    reliability=0.7,
-                    freshness=1.0,
-                    explanation="Domain does not resolve via DNS",
-                    related_entity="domain"
-                )
+            explanation = "Domain does not resolve via DNS at time of check"
+            weight = 0.1  # observational, not risk-based
+
+        result["signals"].append(
+            Signal(
+                signal_type="domain_dns_observation",
+                source="dns",
+                weight=weight,
+                reliability=0.7,
+                freshness=1.0,
+                explanation=explanation,
+                related_entity="domain"
             )
+        )
 
-    # ---------------- Domain Age (WHOIS via RDAP) ----------------
+    # ---------------- Domain Age Heuristic (RDAP) ----------------
 
-    def _domain_age_signal(self, domain: str, result: dict) -> None:
+    def _domain_age_heuristic(self, domain: str, result: dict) -> None:
         try:
-            # RDAP via IANA bootstrap (simple, public)
             response = requests.get(
                 f"https://rdap.org/domain/{domain}",
                 timeout=10
@@ -143,14 +143,19 @@ class DomainIntelModule(BaseOSINTModule):
             else:
                 score = 0.1
 
+            explanation = (
+                f"Domain age observed as {age_days} days. "
+                "Age-based weighting is heuristic and intended for analyst context."
+            )
+
             result["signals"].append(
                 Signal(
-                    signal_type="domain_age_risk",
+                    signal_type="domain_age_heuristic",
                     source="rdap",
                     weight=score,
                     reliability=0.8,
                     freshness=1.0,
-                    explanation=f"Domain age: {age_days} days",
+                    explanation=explanation,
                     related_entity="domain"
                 )
             )
@@ -158,9 +163,9 @@ class DomainIntelModule(BaseOSINTModule):
         except Exception:
             result["warnings"].append("Domain age analysis failed")
 
-    # ---------------- VirusTotal ----------------
+    # ---------------- VirusTotal Consensus ----------------
 
-    def _virustotal_domain(self, domain: str, result: dict) -> None:
+    def _virustotal_domain_consensus(self, domain: str, result: dict) -> None:
         api_key = os.getenv("VIRUSTOTAL_API_KEY")
         if not api_key:
             result["warnings"].append("VirusTotal API key not set")
@@ -183,17 +188,23 @@ class DomainIntelModule(BaseOSINTModule):
 
             ratio = malicious / total if total else 0.0
 
+            explanation = (
+                f"{malicious}/{total} engines flagged this domain. "
+                "This reflects tool consensus, not ground truth."
+            )
+
             result["signals"].append(
                 Signal(
-                    signal_type="domain_engine_detection_ratio",
+                    signal_type="domain_engine_consensus",
                     source="VirusTotal",
                     weight=ratio,
                     reliability=0.7,
                     freshness=1.0,
-                    explanation=f"{malicious}/{total} engines flagged this domain",
+                    explanation=explanation,
                     related_entity="domain"
                 )
             )
 
         except Exception:
             result["warnings"].append("VirusTotal domain request error")
+
